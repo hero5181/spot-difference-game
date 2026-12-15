@@ -48,13 +48,14 @@ function starPts(cx, cy, r, rot = -Math.PI / 2) {
 }
 
 // ---- object art (local coords, roughly -34..34) -------------------------
-function art(o) {
+export function objectArt(o) {
   const c = o.color, a = o.accent, p = [];
   const ol = { stroke: OUTLINE, sw: 2 };
   switch (o.kind) {
     case 'cloud':
       p.push(ell(0, 4, 34, 15, '#ffffff'), ell(-16, -4, 20, 14, '#ffffff'),
-        ell(14, -8, 22, 16, '#ffffff'), ell(0, 10, 30, 10, '#e8eef7'));
+        ell(14, -8, 22, 16, '#ffffff'), ell(0, 10, 30, 10, c),
+        ell(-14, 6, 14, 8, c, { alpha: 0.55 }));
       break;
     case 'gull': {
       const wing = (dir) => {
@@ -63,7 +64,7 @@ function art(o) {
           const t = i / 6;
           pts.push([dir * (4 + t * 26), -2 - Math.sin(t * Math.PI * 0.72) * 13 + t * 6]);
         }
-        return line(pts, '#ffffff', 5);
+        return line(pts, c, 5);
       };
       p.push(wing(-1), wing(1), ell(0, 2, 11, 7, '#ffffff'),
         circ(9, -3, 6, '#ffffff'), poly([[14, -4], [24, -1], [14, 2]], '#f2a541'),
@@ -149,7 +150,7 @@ function art(o) {
       const spots = [[-22, -8], [2, -20], [24, -4], [-10, 14], [16, 16], [0, 2]];
       for (let i = 0; i < o.count; i++) {
         const [x, y] = spots[i % spots.length];
-        p.push(poly(starPts(x, y, i === 5 ? 10 : 8), i % 2 ? '#ffffff' : GOLD));
+        p.push(poly(starPts(x, y, i === 5 ? 10 : 8), i % 2 ? '#ffffff' : c));
       }
       break;
     }
@@ -173,8 +174,8 @@ function art(o) {
     case 'pine':
       p.push(rect(-4, 18, 8, 18, '#7a4a2b', ol),
         poly([[-26, 22], [0, -12], [26, 22]], '#1e5c3a', ol),
-        poly([[-21, 2], [0, -30], [21, 2]], '#27784c', ol),
-        poly([[-15, -16], [0, -44], [15, -16]], c === '#2a9d8f' ? '#2f9e63' : '#2f9e63', ol),
+        poly([[-21, 2], [0, -30], [21, 2]], c, ol),
+        poly([[-15, -16], [0, -44], [15, -16]], '#2f9e63', ol),
         circ(-10, 8, 4, a), circ(11, -4, 4, GOLD), circ(0, -24, 4, a));
       break;
     case 'tent':
@@ -185,7 +186,7 @@ function art(o) {
       break;
     case 'fire':
       p.push(line([[-24, 28], [22, 16]], '#7a4a2b', 8), line([[24, 28], [-20, 15]], '#8a5a33', 8),
-        poly([[-16, 22], [0, -30], [16, 22]], '#f77f00'),
+        poly([[-16, 22], [0, -30], [16, 22]], c),
         poly([[-10, 22], [2, -14], [11, 22]], '#ffb703'),
         poly([[-5, 22], [1, 0], [6, 22]], '#fff3c4'),
         circ(-18, -6, 3, GOLD), circ(14, -18, 3, GOLD), circ(4, -34, 2.5, '#ffffff'));
@@ -280,7 +281,7 @@ function place(prims, o, panel) {
     } else {
       [q.x, q.y] = map([pr.x, pr.y]);
       if (pr.r) q.r = pr.r * o.scale;
-      if (pr.rx) { q.rx = pr.rx * o.scale; q.ry = pr.ry * o.scale; }
+      if (pr.rx) { q.rx = pr.rx * o.scale; q.ry = pr.ry * o.scale; q.rot = (o.tilt || 0) + (pr.rot || 0); }
       if (pr.sw) q.sw = pr.sw * o.scale;
     }
     return q;
@@ -418,7 +419,7 @@ export function buildDrawList(state) {
     for (const obj of scene.objects) {
       const diff = diffByObject.get(obj.id);
       const shown = side === 0 ? originalObject(obj, diff) : twinObject(obj, diff);
-      if (shown) p.push(...place(art(shown), shown, panel));
+      if (shown) p.push(...place(objectArt(shown), shown, panel));
     }
     p.push(rect(panel.x, panel.y, panel.w, panel.h, null, { r: 16, stroke: EDGE, sw: 3 }));
     p.push(rect(panel.x + 14, panel.y + 12, 132, 30, '#10182b', { r: 9, alpha: 0.82 }));
@@ -484,7 +485,8 @@ export function buildDrawList(state) {
 
   // Bottom bar: message, progress, buttons, credits.
   p.push(rect(0, 692, W, 108, '#0c1322'));
-  p.push(text(state.message || '', 24, 726, 21, INK));
+  const msg = state.message || '';
+  p.push(text(msg, 24, 726, msg.length > 58 ? 16 : msg.length > 46 ? 18 : 21, INK));
   LEVELS.forEach((lv, i) => {
     const cx = 34 + i * 42;
     const done = state.levelResults?.[i];

@@ -39,12 +39,22 @@ function startLevel(idx, keepScore) {
   const score = keepScore ? state.score : 0;
   const results = keepScore ? state.levelResults : [];
   const bestCombo = keepScore ? state.bestCombo : 0;
+  const muted = state.muted;
   state = freshState(idx, seed);
   state.score = score;
   state.scoreAtLevelStart = score;
   state.levelResults = results;
   state.bestCombo = bestCombo;
+  state.muted = muted;
   announce();
+}
+
+// Restarting a scene hands back the points earned inside it, so a scene
+// can never be farmed by finding, restarting and re-finding.
+function restartLevel() {
+  if (!['play', 'paused', 'gameover'].includes(state.phase)) return;
+  state.score = state.scoreAtLevelStart;
+  startLevel(state.levelIdx, true);
 }
 
 function levelCleared() {
@@ -66,8 +76,9 @@ function levelCleared() {
 
 function guess(x, y) {
   if (state.phase !== 'play') return;
-  const hit = state.scene.diffs.find((d) =>
-    !state.found.includes(d.id) && Math.hypot(d.x - x, d.y - y) <= d.r + 12);
+  const hit = state.scene.diffs
+    .filter((d) => !state.found.includes(d.id) && Math.hypot(d.x - x, d.y - y) <= d.r + 12)
+    .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (hit) {
     state.found.push(hit.id);
     state.foundAt[hit.id] = state.now;
@@ -107,6 +118,11 @@ function gameOver() {
 
 function useHint() {
   if (state.phase !== 'play') return;
+  if (state.hintDiffId != null && state.now < state.hintUntil &&
+      !state.found.includes(state.hintDiffId)) {
+    state.message = 'A hint is already lit — look inside the golden ring.';
+    return;
+  }
   if (state.hintsLeft <= 0) { state.message = 'No hints left in this scene.'; return; }
   const hiding = state.scene.diffs.filter((d) => !state.found.includes(d.id));
   if (!hiding.length) return;
@@ -128,11 +144,15 @@ function act(id) {
   else if (id === 'pause') {
     if (state.phase === 'play') state.phase = 'paused';
     else if (state.phase === 'paused') state.phase = 'play';
-  } else if (id === 'restart') startLevel(state.levelIdx, true);
+  } else if (id === 'restart') restartLevel();
   else if (id === 'sound') { state.muted = !state.muted; setMuted(state.muted); }
   else if (id === 'menu') { state.phase = 'title'; }
   else if (id === 'next') {
-    if (state.levelIdx >= LEVELS.length - 1) {
+    const firstMissing = LEVELS.findIndex((_, i) => !state.levelResults[i]);
+    if (state.levelIdx >= LEVELS.length - 1 && firstMissing !== -1) {
+      startLevel(firstMissing, true);
+      state.message = `Scene ${firstMissing + 1} is still unsolved — the grade waits for all five.`;
+    } else if (state.levelIdx >= LEVELS.length - 1) {
       const totalStars = state.levelResults.reduce((n, r) => n + (r?.stars || 0), 0);
       state.grade = totalStars >= 14 ? 'S' : totalStars >= 11 ? 'A' : totalStars >= 8 ? 'B' : 'C';
       state.phase = 'victory';
@@ -164,7 +184,10 @@ canvas.addEventListener('pointerdown', (ev) => {
 });
 
 addEventListener('keydown', (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const k = ev.key.toLowerCase();
+  const isMove = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd'].includes(k);
+  if (ev.repeat && !isMove) return;
   const step = ev.shiftKey ? 6 : 22;
   const move = { arrowleft: [-step, 0], a: [-step, 0], arrowright: [step, 0], d: [step, 0],
     arrowup: [0, -step], w: [0, -step], arrowdown: [0, step], s: [0, step] }[k];
@@ -211,7 +234,7 @@ function paint(prims) {
       if (pr.r) ctx.roundRect(pr.x, pr.y, pr.w, pr.h, pr.r);
       else ctx.rect(pr.x, pr.y, pr.w, pr.h);
     } else if (pr.t === 'circle' || pr.t === 'ring') ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
-    else if (pr.t === 'ellipse') ctx.ellipse(pr.x, pr.y, pr.rx, pr.ry, 0, 0, Math.PI * 2);
+    else if (pr.t === 'ellipse') ctx.ellipse(pr.x, pr.y, pr.rx, pr.ry, pr.rot || 0, 0, Math.PI * 2);
     else if (pr.t === 'poly' || pr.t === 'line') {
       pr.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       if (pr.t === 'poly') ctx.closePath();
@@ -242,7 +265,7 @@ function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000);
   last = t;
   if (!shot) {
-    state.now += dt;
+    if (state.phase !== 'paused') state.now += dt;
     if (state.phase === 'play') {
       state.elapsed += dt;
       state.timeLeft -= dt;

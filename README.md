@@ -28,8 +28,8 @@ hiding in the twin.
 - **Settlement and grades** — every scene ends with a star rating (flawless
   runs earn a bonus), and clearing all five earns a final S/A/B/C grade.
 - **Seeded and verifiable** — scenes are generated from a seed (`?seed=42`),
-  so colours and differences are reproducible, spaced so markers never
-  overlap, and checked by tests. Screenshot scenes are built in:
+  so colours and differences are reproducible, spaced apart so markers
+  stay readable, and checked by tests. Screenshot scenes are built in:
   `?shot=cover|play|hint|end&seed=7`.
 - **Keyboard friendly** — arrows/WASD move a crosshair shown on both
   pictures, Enter guesses, H hints, P pauses, R restarts, M mutes, 1–5 pick

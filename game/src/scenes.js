@@ -13,7 +13,8 @@ export const PICTURE_W = 600;
 export const PICTURE_H = 580;
 
 // Kinds that read clearly when mirrored, patterned, or counted.
-const FLIPPABLE = new Set(['boat', 'gull', 'flag', 'telescope', 'rocket', 'sign', 'cat', 'owl']);
+const FLIPPABLE = new Set(['boat', 'gull', 'flag', 'telescope', 'sign', 'cat']);
+const ROTATABLE = new Set([...FLIPPABLE, 'lantern', 'sign', 'owl', 'rocket']);
 const PATTERNABLE = new Set(['boat', 'house', 'stall', 'tent', 'balloon', 'crate', 'booth', 'dome', 'lantern']);
 const COUNTABLE = new Set(['fruit', 'flowers', 'stars', 'mushrooms']);
 
@@ -132,7 +133,7 @@ function compatible(kind, mutation) {
   if (mutation === 'flip') return FLIPPABLE.has(kind);
   if (mutation === 'pattern') return PATTERNABLE.has(kind);
   if (mutation === 'count') return COUNTABLE.has(kind);
-  if (mutation === 'rotate') return FLIPPABLE.has(kind) || kind === 'lantern' || kind === 'sign';
+  if (mutation === 'rotate') return ROTATABLE.has(kind);
   return true;
 }
 
